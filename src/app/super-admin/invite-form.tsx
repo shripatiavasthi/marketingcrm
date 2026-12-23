@@ -17,7 +17,7 @@ import { inviteUser } from './actions';
 export function InviteForm() {
   return (
     <Dialog>
-      <DialogTrigger render={<Button />}>
+      <DialogTrigger render={<Button variant="outline" />}>
         <UserPlus /> Invite admin
       </DialogTrigger>
       <DialogContent>
