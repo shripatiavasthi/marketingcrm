@@ -183,6 +183,7 @@ API config, and production deploy — lives at
 Key pages:
 - [Getting started](https://fabulacrm.tech/docs/getting-started?utm_source=github&utm_medium=readme)
 - [Supabase setup](https://fabulacrm.tech/docs/supabase-setup?utm_source=github&utm_medium=readme)
+- [Database diagrams and key reference](docs/database.md)
 - [WhatsApp setup](https://fabulacrm.tech/docs/whatsapp-setup?utm_source=github&utm_medium=readme)
 - [Environment variables](https://fabulacrm.tech/docs/environment-variables?utm_source=github&utm_medium=readme)
 - [Deploy on Hostinger](https://fabulacrm.tech/docs/deployment-hostinger?utm_source=github&utm_medium=readme)

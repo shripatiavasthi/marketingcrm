@@ -138,3 +138,28 @@ describe("middleware — every dashboard route requires a session", () => {
     expect(new URL(res.headers.get("location")!).pathname).toBe("/login");
   });
 });
+
+describe("subscriber dashboard routing", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it.each([
+    ["platform", "/dashboard", "/super-admin"],
+    ["platform", "/login", "/super-admin"],
+    ["platform", "/login?invite=abc", "/join/abc"],
+    ["platform", "/settings/users?page=2", "/super-admin?page=2"],
+    ["owner", "/dashboard", null],
+    ["platform", "/dashboard?view=crm", null],
+    ["platform", "/dashboard?range=7d", null],
+    ["platform", "/super-admin", null],
+    ["owner", "/super-admin", "/dashboard"],
+    [null, "/super-admin", "/login"],
+  ] as const)("routes %s at %s", async (id, path, redirect) => {
+    vi.stubEnv("SUPER_ADMIN_USER_ID", "platform");
+    mockUser = id ? { id } : null;
+    refreshedCookies = [ROTATED];
+    const response = await middleware(new NextRequest("https://app.test" + path));
+    expect(response.headers.get("location")).toBe(
+      redirect ? "https://app.test" + redirect : null,
+    );
+    expect(response.cookies.get(ROTATED.name)?.value).toBe(ROTATED.value);
+  });
+});

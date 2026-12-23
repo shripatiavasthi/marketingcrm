@@ -15,9 +15,9 @@ export default async function SettingsLayout({
           </Link>
           <Link
             className="text-primary font-medium hover:underline"
-            href="/settings/users"
+            href="/super-admin"
           >
-            Super admin · Users
+            Super admin console ↗
           </Link>
         </nav>
       )}

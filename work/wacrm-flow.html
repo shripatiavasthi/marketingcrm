@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WhatsApp CRM · System flows</title>
+<style>
+body {
+  margin: 0;
+  background: #f5f8fa;
+  color: #162e38;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+#wa-map {
+  --a: var(--viz-series-1, #087766);
+  --b: var(--viz-series-2, #395eab);
+  --background: #fff;
+  --border: #d4dfe6;
+  max-width: 880px;
+  margin: auto;
+  padding: clamp(16px, 4vw, 40px);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+#wa-map h2 {
+  margin: 0 0 20px;
+  font-size: clamp(22px, 4vw, 30px);
+  letter-spacing: -.03em;
+}
+#wa-map .viz-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+#wa-map .btn {
+  background: white;
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 8px 14px;
+  font: 600 14px/1.4 system-ui, sans-serif;
+  cursor: pointer;
+}
+#wa-map .btn:hover { border-color: var(--a); }
+#wa-map .btn[aria-pressed="true"] {
+  background: var(--a);
+  border-color: var(--a);
+  color: white;
+}
+#wa-map .btn:focus-visible {
+  outline: 3px solid var(--b);
+  outline-offset: 2px;
+}
+#wa-map .text-small { font-size: 14px; }
+#wa-map .text-muted, #wa-map .edge { color: #506573; }
+#wa-map main {
+  margin: 28px auto 0;
+  max-width: 760px;
+}
+#wa-map article {
+  --ink: var(--a);
+  background: var(--background);
+  background: color-mix(in srgb, var(--ink) 6%, var(--background));
+  border: 1px solid var(--border);
+  border-color: color-mix(in srgb, var(--ink) 40%, var(--border));
+  border-radius: 12px;
+  padding: 10px 14px;
+  flex: 1;
+  min-width: 0;
+}
+#wa-map article:nth-child(n+2) { --ink: var(--b); }
+#wa-map section {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+#wa-map article:only-child { max-width: 480px; }
+#wa-map strong {
+  display: block;
+  font-weight: 650;
+  color: var(--ink);
+}
+#wa-map .edge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 3px 0;
+}
+#wa-map .edge::before {
+  content: '↓';
+  color: var(--a);
+  font-size: 20px;
+}
+#wa-map footer {
+  margin-top: 24px;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  font: 13px/1.6 ui-monospace, monospace;
+}
+@media (max-width: 600px) {
+  #wa-map section { flex-direction: column; gap: 6px; }
+  #wa-map article:only-child { max-width: none; }
+}
+</style>
+</head>
+<body>
+<div id="wa-map">
+<h2>WhatsApp CRM · System flows</h2>
+<div class="viz-row"></div>
+<main aria-live="polite"></main>
+<footer class="text-small text-muted"></footer>
+<script>
+(()=>{
+const root=document.getElementById('wa-map')
+const flows={
+'Overview':[
+'src/app/api · src/lib · supabase/migrations',
+['Team workspace|Next.js dashboard and inbox','Customer|WhatsApp via Meta Cloud API','Integration|Scripts or MCP client'],
+'Each entry uses its own access check',
+['Session|Supabase Auth and role checks','Webhook|Signature and phone configuration','Public API|Bearer key and scopes'],
+'Resolve the account',
+['Supabase Postgres|account_id scopes contacts, conversations, messages, campaigns and workflow runs'],
+'Work within the account',
+['Sales|Tags, pipelines, stages and deals','Inbox|Assign, reply or close a thread','Automation|Flows, rules and AI replies'],
+'For outbound WhatsApp messages',
+['Meta Cloud API|Send to the customer using the business number'],
+'↺  Delivery updates and replies return through the webhook',
+['CRM updates|Message status, campaign results and inbox activity','External updates|Signed events to subscribed endpoints']],
+'Access & CRM':[
+'src/middleware.ts · src/app/(dashboard)/pipelines/page.tsx · src/app/api/account',
+['Browser request|Middleware refreshes the Supabase session'],
+'Check the session',
+['Signed out|Protected pages redirect to login','Signed in|Continue to the requested workspace'],
+'After authentication',
+['Invitation|Open /join with the token and redeem membership','Normal entry|Open /dashboard','Super admin|Default dashboard GET redirects to /settings/users unless CRM view or range is requested'],
+'Workspace actions',
+['Settings|Manage members, invitations, API keys and WhatsApp connections','Contacts|Create, import or match customers and apply tags'],
+'Customer work',
+['Inbox|Review history, assign an agent and resolve the conversation','Pipelines|Select a pipeline, load its stages and move deals between stages']],
+'Inbound':[
+'src/app/api/whatsapp/webhook/route.ts · src/lib/whatsapp/app-binding.ts',
+['Meta → /api/whatsapp/webhook|GET verifies the subscription challenge. POST carries events.'],
+'POST · limit body size and verify signature',
+['Invalid request|Reject before processing','Accepted request|Acknowledge Meta and process in after()'],
+'Accepted events only · route by event type',
+['Template change|Update template lifecycle','Delivery receipt|Reconcile message and broadcast status','Customer message|Resolve phone_number_id and check the signing app'],
+'Customer message only',
+['Resolve identity|Match WhatsApp business-scoped user ID first, then normalized phone. Create a contact if needed.'],
+'Find or create the conversation for this contact and business number',
+['Reaction|Update or remove message_reactions and stop','Message|Parse content, media, reply reference and interactive selection ID'],
+'Message only · deduplicate by WhatsApp message ID',
+['Duplicate|Stop before repeating side effects','New row|Claim first inbound, update unread state, reopen a closed chat and flag campaign replies'],
+'New row only',
+['Route the reply|Flows → automations → eligible AI → message.received event']],
+'Reply routing':[
+'src/app/api/whatsapp/webhook/route.ts · src/lib/flows/engine.ts · src/lib/automations/engine.ts',
+['New inbound message|Dispatch to the flow engine first'],
+'Resume a run or match an entry trigger',
+['Flow consumes reply|Advance a branch, show another menu, hand off or finish','Unconsumed|Try to resume an automation waiting for a reply'],
+'Did either engine consume the message?',
+['Yes|Skip content triggers and AI','No|Evaluate new-message and keyword rules, plus interactive replies for taps'],
+'Both paths · lifecycle triggers run first when applicable',
+['Automation execution|First inbound also covers imported contacts. New contact applies only when the webhook created it. Run matching rules in sequence.'],
+'After rule dispatch',
+['Unconsumed text without a tap|Evaluate AI eligibility','Other messages|Skip AI'],
+'Both paths',
+['Publish message.received|Deliver to matching account subscriptions'],
+'Separate scheduled maintenance',
+['/api/flows/cron|Mark stale flow runs timed out','/api/automations/cron|Expire reply waits, requeue stalled work and claim due executions']],
+'AI reply':[
+'src/lib/ai/auto-reply.ts · src/lib/ai/context.ts · src/lib/ai/knowledge.ts',
+['Eligible inbound text|Account auto-reply must be enabled'],
+'Check active rules across the account',
+['New-message or keyword rule active|Skip AI even if this keyword did not match','Neither active|Check conversation ownership and reply count'],
+'Continue only if unassigned, enabled and below the cap',
+['Build prompt|Load conversation history and retrieve relevant knowledge'],
+'Generate a reply and record usage',
+['Handoff or empty answer|Disable auto-reply, save a summary and optionally assign the configured agent','Generated answer|Check for a newer inbound message before sending'],
+'Generated answer only',
+['Stale or claim denied|Discard the reply','Current and claim succeeds|Send text through the WhatsApp engine']],
+'Send & status':[
+'src/lib/whatsapp/send-message.ts · src/lib/whatsapp/message-status-sync.ts · src/app/api/whatsapp/webhook/route.ts',
+['Inbox agent|POST /api/whatsapp/send with agent access','API client|POST /api/v1/messages with messages:send'],
+'Resolve the account and conversation',
+['sendMessageToConversation|Load business number configuration and validate any quoted parent or template'],
+'Choose payload',
+['Text or media|Build message content','Interactive|Buttons or list','Template|Resolve template and components'],
+'Send through Meta Cloud API',
+['Rejected|Handle eligible phone variants or return an error','Accepted|Store the outbound message with its WhatsApp ID'],
+'Accepted message only',
+['Reconcile receipts|Apply early status events and update the conversation'],
+'↺  Meta sends status callbacks',
+['Delivery progress|Sent → delivered → read','Failure|Store the reported error'],
+'Apply account-scoped updates',
+['Sync matching records|Update message and campaign recipient status and emit applicable events']],
+'Broadcasts':[
+'src/app/api/v1/broadcasts/route.ts · src/lib/whatsapp/broadcast-core.ts · src/app/api/whatsapp/broadcast/[id]/resume/route.ts',
+['Public API campaign|POST /api/v1/broadcasts requires broadcasts:send'],
+'Resolve account and audit user',
+['Prepare audience|Resolve WhatsApp configuration, template, recipients and contact records'],
+'Create campaign and recipient rows together',
+['Return campaign ID|Client can poll /api/v1/broadcasts/[id] while after() runs delivery'],
+'For each recipient · send the template',
+['Accepted|Mark sent and save the Meta ID','Error|Mark the recipient failed'],
+'Check remaining rows',
+['Pending remain|Keep campaign open. Resume uses a delivery lease and rebuilds the remaining plan.','None pending|Mark failed if all failed, otherwise sent even with partial failures'],
+'↺  Later webhook events',
+['Delivery status|Update recipient delivery, read or failure details','Customer reply|Flag the reply and enter the inbound flow']],
+'Integrations':[
+'mcp-server/ · src/app/api/v1 · src/lib/webhooks/deliver.ts · docs/public-api.md',
+['MCP client|CRM tools call the public API','External application|Direct HTTP requests'],
+'Bearer token → /api/v1',
+['API key checks|Resolve one account, enforce endpoint scope and rate limits'],
+'Authorized operations',
+['CRM records|Contacts, conversations and history','Messaging|Send messages or launch broadcasts','Subscriptions|Manage webhook endpoints'],
+'When a subscribed CRM event occurs',
+['Event dispatcher|Match account and event, including conversation.created and message.received'],
+'For each matching endpoint',
+['Validate destination|Check deliverability, sign payload and send a pinned HTTP request'],
+'Record delivery outcome',
+['Success|Update endpoint delivery state','Failure|Record failure without a durable retry queue']]
+}
+const nav=root.querySelector('.viz-row'),main=root.querySelector('main')
+function draw(key){
+if(!Object.hasOwn(flows,key))key='Overview'
+for(const b of nav.children)b.setAttribute('aria-pressed',String(b.textContent===key))
+const [source,...rows]=flows[key]
+main.replaceChildren()
+for(const row of rows){
+const el=document.createElement(typeof row==='string'?'div':'section')
+if(typeof row==='string'){el.className='edge text-small';el.textContent=row}
+else for(const label of row){
+const [name,detail]=label.split('|'),node=document.createElement('article'),title=document.createElement('strong'),sub=document.createElement('div')
+title.textContent=name;sub.className='text-small';sub.textContent=detail;node.append(title,sub);el.append(node)
+}
+main.append(el)
+}
+root.querySelector('footer').textContent=source
+}
+for(const key of Object.keys(flows)){
+const b=document.createElement('button');b.className='btn';b.type='button';b.textContent=key
+b.onclick=()=>{draw(key);window.openai?.setWidgetState?.({modelContent:{flow:key},privateContent:null}).catch(()=>{})}
+nav.append(b)
+}
+draw(window.openai?.widgetState?.modelContent?.flow)
+window.addEventListener('openai:set_globals',e=>{const s=e.detail?.globals?.widgetState;if(s)draw(s.modelContent?.flow)})
+})()
+</script>
+</div>
+
+</body>
+</html>

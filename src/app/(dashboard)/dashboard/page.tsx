@@ -1,6 +1,8 @@
 'use client'
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
+import { canManageMembers } from '@/lib/auth/roles'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 
@@ -47,7 +49,8 @@ function DashboardPageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const range = parseOverviewRange(searchParams.get('range'))
-  const { defaultCurrency, profile } = useAuth()
+  const settings = useTranslations('Settings')
+  const { defaultCurrency, profile, accountRole } = useAuth()
 
   const [overview, setOverview] = useState<DashboardOverview | null>(null)
   const [failed, setFailed] = useState(false)
@@ -150,6 +153,12 @@ function DashboardPageInner() {
         range={range}
         onRangeChange={handleRangeChange}
       />
+
+      {accountRole && canManageMembers(accountRole) && (
+        <Link href="/settings?tab=members" className="inline-flex text-sm font-medium text-primary hover:underline">
+          {settings('sections.members')} →
+        </Link>
+      )}
 
       {data && needsSetup(data.setup) ? (
         <SetupChecklist setup={data.setup} />

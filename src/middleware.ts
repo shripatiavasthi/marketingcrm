@@ -13,7 +13,7 @@ export async function middleware(request: NextRequest) {
           return request.cookies.getAll()
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) => request.cookies.set(name, value))
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
           supabaseResponse = NextResponse.next({ request })
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
@@ -42,6 +42,29 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
+  const platformAdmin = user && user.id === process.env.SUPER_ADMIN_USER_ID?.trim()
+  const { pathname } = request.nextUrl
+  if (user && !platformAdmin && (pathname === '/super-admin' || pathname.startsWith('/super-admin/'))) {
+    return withRefreshedCookies(NextResponse.redirect(new URL('/dashboard', request.url)))
+  }
+
+  // Keep bookmarks to the former subscriber page working.
+  if (request.method === 'GET' && platformAdmin && pathname === '/settings/users') {
+    const url = request.nextUrl.clone()
+    url.pathname = '/super-admin'
+    return withRefreshedCookies(NextResponse.redirect(url))
+  }
+
+  // Keep the personal CRM available to the platform administrator.
+  if (
+    request.method === 'GET' && platformAdmin &&
+    request.nextUrl.pathname === '/dashboard' &&
+    request.nextUrl.searchParams.get('view') !== 'crm' &&
+    !request.nextUrl.searchParams.has('range')
+  ) {
+    return withRefreshedCookies(NextResponse.redirect(new URL('/super-admin', request.url)))
+  }
+
   // Auth pages - redirect to dashboard if already logged in.
   // Exception: when an invite token is in the query string we
   // send the already-signed-in user to /join/<token> instead so
@@ -63,7 +86,7 @@ export async function middleware(request: NextRequest) {
       url.pathname = `/join/${encodeURIComponent(inviteToken)}`
       url.search = ''
     } else {
-      url.pathname = '/dashboard'
+      url.pathname = platformAdmin ? '/super-admin' : '/dashboard'
       url.search = ''
     }
     return withRefreshedCookies(NextResponse.redirect(url))
@@ -72,7 +95,7 @@ export async function middleware(request: NextRequest) {
   // Protected pages - redirect to login if not authenticated
   // Every top-level route under src/app/(dashboard)/ belongs here —
   // middleware.test.ts reads that directory and fails on a missing one.
-  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/automations', '/flows', '/agents', '/notifications', '/settings']
+  const protectedPaths = ['/super-admin', '/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/automations', '/flows', '/agents', '/notifications', '/settings']
   if (!user && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
