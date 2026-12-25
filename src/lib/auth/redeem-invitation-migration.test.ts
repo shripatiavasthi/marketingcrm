@@ -46,6 +46,7 @@ describe("redeem_invitation migration", () => {
   it("finds the account-scoped tables it is meant to guard", () => {
     const tables = accountScopedTables();
     expect(tables).toContain("contacts");
+    expect(tables).toContain("subscription_admin_events");
     expect(tables).toContain("api_keys");
     expect(tables).toContain("quick_replies");
   });

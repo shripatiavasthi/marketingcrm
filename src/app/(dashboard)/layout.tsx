@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { isSuperAdmin } from "@/lib/auth/super-admin";
 import type { Metadata } from "next";
 import { DashboardShell } from "./dashboard-shell";
 
@@ -19,10 +21,11 @@ export const metadata: Metadata = {
   },
 };
 
-export default function DashboardLayout({
+export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  if (await isSuperAdmin()) redirect("/super-admin");
   return <DashboardShell>{children}</DashboardShell>;
 }

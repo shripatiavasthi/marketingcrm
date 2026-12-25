@@ -55,14 +55,25 @@ export async function middleware(request: NextRequest) {
     return withRefreshedCookies(NextResponse.redirect(url))
   }
 
-  // Keep the personal CRM available to the platform administrator.
-  if (
-    request.method === 'GET' && platformAdmin &&
-    request.nextUrl.pathname === '/dashboard' &&
-    request.nextUrl.searchParams.get('view') !== 'crm' &&
-    !request.nextUrl.searchParams.has('range')
-  ) {
-    return withRefreshedCookies(NextResponse.redirect(new URL('/super-admin', request.url)))
+  // The product owner has no tenant session. Keep recovery and the
+  // standalone console available, including its POST server actions.
+  if (platformAdmin) {
+    if (pathname === '/api/health' || pathname === '/api/whatsapp/webhook') {
+      return supabaseResponse
+    }
+    if (pathname.startsWith('/api/')) {
+      return withRefreshedCookies(
+        NextResponse.json({ error: 'Workspace access required' }, { status: 403 })
+      )
+    }
+    if (
+      pathname !== '/super-admin' && !pathname.startsWith('/super-admin/') &&
+      pathname !== '/auth/callback' && pathname !== '/reset-password' &&
+      pathname !== '/icon'
+    ) {
+      return withRefreshedCookies(NextResponse.redirect(new URL('/super-admin', request.url), 303))
+    }
+    return supabaseResponse
   }
 
   // Auth pages - redirect to dashboard if already logged in.
@@ -86,7 +97,7 @@ export async function middleware(request: NextRequest) {
       url.pathname = `/join/${encodeURIComponent(inviteToken)}`
       url.search = ''
     } else {
-      url.pathname = platformAdmin ? '/super-admin' : '/dashboard'
+      url.pathname = '/dashboard'
       url.search = ''
     }
     return withRefreshedCookies(NextResponse.redirect(url))
@@ -115,6 +126,8 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/api/:path*',
+    '/join/:path*',
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }

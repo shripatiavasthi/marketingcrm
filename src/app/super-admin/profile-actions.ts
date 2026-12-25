@@ -24,11 +24,19 @@ export async function manageProfile(
   const role = value('role');
   const account = value('account');
   const id = value('id').toLowerCase();
+  const productOwner = process.env.SUPER_ADMIN_USER_ID?.trim().toLowerCase();
+  if (operation !== 'create' && id === productOwner)
+    return {
+      error: 'You cannot delete or edit the product owner as a CRM profile.',
+    };
   const password = form.get('password');
   const db = supabaseAdmin();
   const auth = db.auth.admin;
   const done = (success: string) => {
     revalidatePath('/super-admin');
+    revalidatePath('/super-admin/users');
+    revalidatePath('/super-admin/subscriptions');
+    if (operation === 'delete') revalidatePath('/super-admin/packages');
     return { success };
   };
 
@@ -49,6 +57,15 @@ export async function manageProfile(
         (!uuid.test(account) || !isAccountRole(role) || role === 'owner')
       )
         return { error: 'Choose a workspace and a member role.' };
+      if (account) {
+        const { data: workspace } = await db
+          .from('accounts')
+          .select('owner_user_id')
+          .eq('id', account)
+          .single();
+        if (!workspace || workspace.owner_user_id === productOwner)
+          return { error: 'Select an active subscriber workspace.' };
+      }
       const { data, error } = await auth.createUser({
         email,
         password,
@@ -77,7 +94,7 @@ export async function manageProfile(
       )
         return {
           error:
-            'Login created but workspace setup could not be verified. Check Profiles before sharing access.',
+            'Login created but workspace setup could not be verified. Check Users before sharing access.',
         };
       return done('Account created. No invitation was sent.');
     }
@@ -123,8 +140,6 @@ export async function manageProfile(
       : done('Profile updated.');
   }
   if (operation === 'delete') {
-    if (id === process.env.SUPER_ADMIN_USER_ID?.trim().toLowerCase())
-      return { error: 'You cannot delete your own super admin account.' };
     if (!validEmail(email))
       return { error: 'Enter the account email to confirm.' };
     const { error } = await db.rpc('platform_delete_profile', {

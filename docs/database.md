@@ -2,7 +2,9 @@
 
 [Open the nine diagrams as a PDF](database.pdf)
 
-These diagrams cover all **37 public tables and 91 foreign keys** defined by [Supabase migrations 001–070](../supabase/migrations/). Supabase Auth manages the `users` table in the `auth` schema. To find `auth.users`, select the `auth` schema in your database browser and open `users`. The CRM stores profile details separately in `public.profiles`, where `user_id` references `auth.users.id`.
+The nine original diagrams and PDF cover **37 public tables and 91 foreign keys** defined by [Supabase migrations 001–070](../supabase/migrations/). Supabase Auth manages the `users` table in the `auth` schema. To find `auth.users`, select the `auth` schema in your database browser and open `users`. The CRM stores profile details separately in `public.profiles`, where `user_id` references `auth.users.id`.
+
+The [subscription diagram](#packages-and-subscription-terms) adds the three tables and four foreign keys introduced after 070. The schema through 079 has 40 public tables and 95 foreign keys.
 
 ## Reading the diagrams
 
@@ -25,6 +27,7 @@ Use `account_id` to scope workspace data. For a table without that column, follo
 - [Conversation flows](#conversation-flows)
 - [AI and knowledge](#ai-and-knowledge)
 - [API access and webhooks](#api-access-and-webhooks)
+- [Packages and subscription terms](#packages-and-subscription-terms)
 
 ## Accounts and membership
 
@@ -597,3 +600,71 @@ erDiagram
 | `api_keys.created_by` | `auth.users.id` | Yes | SET NULL |
 | `webhook_endpoints.account_id` | `accounts.id` | No | CASCADE |
 | `webhook_endpoints.created_by` | `auth.users.id` | Yes | SET NULL |
+
+## Packages and subscription terms
+
+```mermaid
+erDiagram
+    accounts ||..o{ subscription_terms : account_id
+    accounts ||--o{ subscription_admin_events : account_id
+    subscription_terms |o..o{ subscription_admin_events : subscription_term_id
+    subscription_admin_events {
+        uuid account_id PK, FK
+        int version PK
+        uuid subscription_term_id FK
+        uuid actor_id
+        text action
+        boolean suspended
+        timestamptz created_at
+    }
+    subscription_packages ||..o{ subscription_terms : package_id
+    accounts {
+        uuid id PK
+    }
+    subscription_packages {
+        uuid id PK
+        uuid revision
+        boolean available
+    }
+    subscription_terms {
+        uuid id PK
+        uuid account_id FK
+        uuid package_id FK
+        date starts_on
+        date expires_on
+        boolean is_trial
+        uuid actor_id
+        text reason
+        jsonb snapshot
+    }
+```
+
+| Child column | Parent | On delete |
+| --- | --- | --- |
+| `subscription_terms.account_id` | `accounts.id` | CASCADE |
+| `subscription_admin_events.account_id` | `accounts.id` | CASCADE |
+| `subscription_admin_events.subscription_term_id` (nullable) | `subscription_terms.id` | NO ACTION |
+| `subscription_terms.package_id` | `subscription_packages.id` | NO ACTION |
+
+[071](../supabase/migrations/071_super_admin_profiles.sql) adds privileged profile functions and Auth triggers. [072](../supabase/migrations/072_subscription_packages.sql) adds a global catalog and workspace terms. The catalog key for duplicate detection is lowercase name, calendar months and currency. Full-term prices use `numeric(12,2)`. Monthly equivalents are calculated for display.
+
+The server checks Super Admin identity before using the service role. RLS and grants exclude anonymous and authenticated clients. The service role can select, insert and update offers. It can read terms and append them via `add_subscription_term`. The RPC locks the account, checks the latest term and available offer revision, then saves the full package row as JSONB. Concurrent renewals using the same previous term ID serialize on that lock. After the first commits, the second receives `P7201`. A stale or retired offer returns `P7202`. Coverage starts on the later of today in UTC and the last expiry. The expiry date is exclusive. Use the RPC to avoid overlapping bookings.
+
+Retiring or editing a package leaves existing bookings intact. [073](../supabase/migrations/073_preserve_subscriptions_on_join.sql) prevents invitation redemption from discarding an account with any subscription history. Deleting the account itself still cascades to its terms and administrative events.
+
+| Migration | Catalog change |
+| --- | --- |
+| [074](../supabase/migrations/074_package_configuration.sql) | Adds validated JSONB objects for `capacity_limits`, `monthly_limits`, `feature_permissions` and `commercial_policies`. Each defaults to `{}`. |
+| [075](../supabase/migrations/075_package_resource_limits.sql) | Extends the validator with additional capacity and monthly usage keys. |
+| [076](../supabase/migrations/076_package_feature_registry.sql) | Extends the boolean permission allowlist while retaining legacy keys. |
+
+Existing terms keep their original snapshots. Missing resource limits resolve to unlimited when read. JSON null explicitly records unlimited and zero records disabled. Missing permissions remain unspecified. See the [configuration reference](SAAS_CONTEXT.md#074--package-configuration) and [SQL regression checks](../supabase/ci/package-configuration.sql). These values do not enforce access or collect payments.
+
+[077](../supabase/migrations/077_subscription_admin_events.sql) records suspension, reactivation and notes separately from purchased terms. Each event retains its operator UUID, database timestamp and resulting state. The operator UUID is verified on write and has no cascading Auth reference. The service role reads the latest version through `subscription_admin_state` and appends through `record_subscription_admin_event`. The RPC locks the account and compares the expected version. Invitation redemption now protects administrative history as well as terms.
+
+[078](../supabase/migrations/078_workspace_trials.sql) adds `subscription_terms.is_trial` with default false. A unique index on `account_id` applies only to trials. The service-only `assign_subscription_trial` RPC locks the same workspace as the ordinary booking RPC, requires no existing trial or unexpired booking, and snapshots the available package. The exclusive end date uses the configured number of UTC days. Ordinary bookings retain their calendar-month calculation. See [workspace trials](SAAS_CONTEXT.md#078--explicit-workspace-trials).
+
+[079](../supabase/migrations/079_subscription_activity.sql) adds nullable actor and reason fields to bookings and a nullable term reference to administrative events. A trigger resolves that reference within the same account when an event is inserted. The read-only `subscription_activity` view combines both sources without storing another copy. The service role reads this view through the guarded Super Admin Subscriptions list and account detail pages. [Activity history](SAAS_CONTEXT.md#079--subscription-activity) describes classification and compatibility.
+
+
+The booking RPCs retain their five-argument signatures and accept a sixth argument for the reason. The server supplies the authenticated product owner ID. Administrative events use a separate account version and reject stale writes with `P7701`. The [migration checks](../supabase/ci/) cover [bookings and snapshots](../supabase/ci/package-configuration.sql), [administrative state](../supabase/ci/subscription-admin.sql), [trials](../supabase/ci/workspace-trials.sql) and [activity history](../supabase/ci/subscription-activity.sql).

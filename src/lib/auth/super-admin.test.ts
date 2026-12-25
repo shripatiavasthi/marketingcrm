@@ -54,6 +54,7 @@ it('validates input and invites only by email for the configured admin', async (
     redirectTo: 'https://crm.example.org',
   });
   expect(revalidatePath).toHaveBeenCalledWith('/super-admin');
+  expect(revalidatePath).toHaveBeenCalledWith('/super-admin/users');
 });
 
 it.each([

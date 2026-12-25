@@ -31,6 +31,8 @@ export async function inviteUser(_previous: string, form: FormData) {
     : await auth.inviteUserByEmail(email.trim());
   if (error) return 'Invitation failed. ' + error.message;
   revalidatePath('/super-admin');
+  revalidatePath('/super-admin/users');
+  revalidatePath('/super-admin/subscriptions');
   return 'Invitation sent to ' + email.trim();
 }
 

@@ -95,6 +95,7 @@ it('creates a new owner without workspace placement', async () => {
   });
 });
 it('reports unexpected workspace placement', async () => {
+  mocks.single.mockResolvedValueOnce({ data: { owner_user_id: id } });
   mocks.single.mockResolvedValueOnce({ data: { account_role: 'owner' } });
   expect((await run('create')).error).toMatch(/could not be verified/);
 });
@@ -140,3 +141,17 @@ it('protects the current super admin and passes deletion confirmation to the dat
     expected_email: fields.email,
   });
 });
+
+it('blocks member creation in the product owner workspace', async () => {
+  mocks.single.mockResolvedValueOnce({ data: { owner_user_id: account } });
+  expect((await run('create')).error).toMatch(/subscriber workspace/);
+  expect(mocks.createUser).not.toHaveBeenCalled();
+});
+it.each(['email', 'password', 'edit'])(
+  'rejects %s targeting the product owner',
+  async (op) => {
+    expect((await run(op, { id: account })).error).toMatch(/product owner/);
+    expect(mocks.updateUserById).not.toHaveBeenCalled();
+    expect(mocks.from).not.toHaveBeenCalled();
+  }
+);
