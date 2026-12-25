@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   load: vi.fn(),
   admin: vi.fn(),
   detail: vi.fn(),
+  missingState: vi.fn(),
 }));
 vi.mock('./super-admin', () => ({ isSuperAdmin: mocks.allowed }));
 vi.mock('@/app/super-admin/packages/data', () => ({
@@ -20,12 +21,17 @@ vi.mock('@/app/super-admin/packages/data', () => ({
 vi.mock('@/app/super-admin/subscriptions/data', () => ({
   loadSubscriptionDetails: mocks.detail,
   loadActivity: async () => [],
-  missingAdminState: () => false,
+  missingAdminState: mocks.missingState,
 }));
 vi.mock('@/lib/flows/admin-client', () => ({ supabaseAdmin: mocks.admin }));
-vi.mock('@/lib/supabase/paged-query', () => ({
-  fetchAllPages: async () => [],
-}));
+function mockAdminState(error: { code: string; message: string } | null) {
+  const query = {
+    select: vi.fn().mockReturnThis(),
+    order: vi.fn().mockReturnThis(),
+    range: vi.fn().mockResolvedValue({ data: error ? null : [], error }),
+  };
+  mocks.admin.mockReturnValue({ from: () => query });
+}
 vi.mock('@/app/super-admin/packages/controls', () => ({
   PackageControl: ({ kind }: { kind: string }) => 'control-' + kind,
 }));
@@ -178,6 +184,7 @@ it('keeps catalog counts and routes previous workspace bookmarks to subscription
 
 it('renders booked and scheduled snapshots with existing controls and keeps filters when paging', async () => {
   mocks.allowed.mockResolvedValue(true);
+  mockAdminState(null);
   const workspaces = Array.from({ length: 16 }, (_, i) =>
     row('Team' + String(i).padStart(2, '0'), [term, next])
   );
@@ -304,4 +311,25 @@ it('shows saved settings for each term and isolates administrative notes', async
   expect(html.split('Historical terms')[1]).toContain('Previous');
   expect(html.split('Administrative notes')[1]).toContain('Internal review');
   expect(html.split('Administrative notes')[1]).not.toContain('Paid renewal');
+});
+
+it('keeps coverage visible and hides changes when the administration schema is missing', async () => {
+  mocks.allowed.mockResolvedValue(true);
+  mocks.load.mockResolvedValue({
+    today,
+    plans: [{ id: 'p', available: true, revision: 'r' }],
+    workspaces: rows,
+  });
+  mocks.missingState.mockReturnValue(true);
+  mockAdminState({ code: 'PGRST205', message: 'subscription_admin_state' });
+  try {
+    const html = renderToStaticMarkup(
+      await Subscriptions({ searchParams: Promise.resolve({}) })
+    );
+    expect(html).toContain('Read-only view');
+    expect(html).toContain('Booked');
+    expect(html).not.toMatch(/control-subscription|Manage<|>History</);
+  } finally {
+    mocks.missingState.mockReset();
+  }
 });

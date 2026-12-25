@@ -6,14 +6,20 @@ import { loadDirectory } from '../directory';
 import type { Plan, Term } from './model';
 
 export function loadTerms(accountId?: string) {
-  const columns = 'id,account_id,package_id,starts_on,expires_on,snapshot';
   let includeTrial = true;
   function fetchTerms(from: number, to: number) {
     const query = supabaseAdmin()
       .from('subscription_terms')
-      .select(includeTrial ? columns + ',is_trial' : columns);
+      .select(
+        includeTrial
+          ? 'id,account_id,package_id,starts_on,expires_on,snapshot,is_trial'
+          : 'id,account_id,package_id,starts_on,expires_on,snapshot'
+      );
     if (accountId) query.eq('account_id', accountId);
-    return query.order('id').range(from, to);
+    return query
+      .order('id')
+      .range(from, to)
+      .overrideTypes<Term[], { merge: false }>();
   }
   return fetchAllPages<Term>(async (from, to) => {
     const result = await fetchTerms(from, to);

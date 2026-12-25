@@ -54,6 +54,8 @@ The catalog is private. Prices and features describe the offer. This screen reco
 
 Select **Details** beside a workspace to review its current subscription, purchased limits, feature permissions and commercial policies. Expand **Saved settings** under scheduled renewals or historical terms to inspect the configuration booked for that period. The same page shows activity history and administrative notes.
 
+If Subscriptions shows **Read-only view**, check the database migrations for the project configured by `NEXT_PUBLIC_SUPABASE_URL`. For a database through 074, apply 075 through 079 in order. Refresh after the Supabase schema cache reloads. Existing coverage remains visible during the upgrade.
+
 ## Administrative subscription controls
 
 From **Subscriptions**, select **Manage** next to the workspace. Choose **Add note** to record an internal note without changing suspension. Choose **Suspend** to enter a required reason of up to 500 characters, or **Reactivate** to clear an existing manual suspension. Suspension accepts optional notes and reactivation requires a reason, each up to 2,000 characters. Confirm suspensions and reactivations before saving. **History** shows the operator UUID and UTC time for every saved action. Refresh and review the latest entry if another change was saved first.
